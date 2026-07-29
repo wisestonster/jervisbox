@@ -3,7 +3,43 @@ const jwt = require('jsonwebtoken');
 const { verifyMessage } = require('ethers');
 const db = require('./db');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'dev-only-insecure-secret';
+// Session secret — validated at boot, never defaulted.
+//
+// This used to fall back to a hardcoded string when JWT_SECRET was unset,
+// which meant a deploy that forgot the env var kept working while signing
+// every session with a value published in this repo. Anyone could then mint
+// a cookie for any address, including one listed in ADMIN_ADDRESSES. The
+// placeholder shipped in .env.example had the same effect for anyone who
+// copied it verbatim — which is the normal way to set this file up.
+//
+// A server that refuses to start is a much cheaper failure than one that
+// silently accepts forged admin sessions, so: no fallback, and reject the
+// known placeholders and anything too short to be worth brute-forcing.
+const PLACEHOLDER_SECRETS = new Set([
+  'change-me-to-a-long-random-string',
+  'dev-only-insecure-secret',
+]);
+const MIN_SECRET_LENGTH = 32;
+
+const JWT_SECRET = (() => {
+  const secret = process.env.JWT_SECRET;
+  const howTo =
+    'Set JWT_SECRET in server/.env to a long random string. Generate one with:\n' +
+    '  node -e "console.log(require(\'crypto\').randomBytes(48).toString(\'base64url\'))"';
+  if (!secret) {
+    throw new Error(`JWT_SECRET is not set — refusing to start.\n${howTo}`);
+  }
+  if (PLACEHOLDER_SECRETS.has(secret)) {
+    throw new Error(`JWT_SECRET is still an example placeholder — refusing to start.\n${howTo}`);
+  }
+  if (secret.length < MIN_SECRET_LENGTH) {
+    throw new Error(
+      `JWT_SECRET is too short (${secret.length} chars, need at least ${MIN_SECRET_LENGTH}) — refusing to start.\n${howTo}`
+    );
+  }
+  return secret;
+})();
+
 const SESSION_COOKIE = 'jb_session';
 const NONCE_TTL_MS = 5 * 60 * 1000;
 const SESSION_TTL = '7d';
