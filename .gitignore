@@ -1,0 +1,15 @@
+# Editor / tooling artifacts, not source
+.thumbnail.jpg
+*.srcmap.json
+
+# Secrets and generated data live next to the code that owns them; each
+# subproject also carries its own .gitignore (server/, contracts/). These
+# entries are the safety net in case one is ever removed.
+.env
+.env.*
+!.env.example
+node_modules/
+
+# OS noise
+.DS_Store
+Thumbs.db
