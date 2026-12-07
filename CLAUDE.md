@@ -37,6 +37,13 @@ cp .env.example .env                          # if deploy:localhost hasn't alrea
 npm start                                     # http://localhost:3000
 ```
 
+**On this machine** the app is served publicly at `https://jervisbox.eldi.co.kr` — Caddy
+(`/etc/caddy/Caddyfile`) terminates TLS and reverse-proxies to the Express server on `PORT=8000`
+(`server/.env`; the 3000 below is just the code default). Express trusts only loopback proxies
+(`trust proxy`), so `req.secure` reflects the original HTTPS request and the session cookie gets
+`Secure`. The SIWE sign-in message's domain is `PUBLIC_DOMAIN` (default `jervisbox.eldi.co.kr`) — keep it
+matching the public host or MetaMask warns about a domain mismatch.
+
 Then open `http://localhost:3000` and connect a browser wallet. For local dev, import one of the
 private keys `hardhat node` prints into MetaMask and add a custom network at `http://127.0.0.1:8545`,
 chain id `31337` — that account starts with 10,000 test ETH.
@@ -182,6 +189,17 @@ Hardhat project, `ProofRegistry.sol` is intentionally minimal (one function, one
 state — the backend is the index). `scripts/deploy.js` deploys and **also** writes
 `CONTRACT_ADDRESS`/`RPC_URL`/`CHAIN_ID` into `server/.env` and the ABI into
 `server/src/chain/ProofRegistry.abi.json` automatically — never hand-edit those, just redeploy.
+**Persistent local chain** (`scripts/persistent-node.js`): on this machine the local chain runs as the
+systemd user service `jervisbox-chain` (and the Express server as `jervisbox-server`), both enabled at
+boot. Plain `hardhat node` is in-memory only, so the wrapper journals every block's signed raw txs +
+timestamp to `contracts/chain-data/journal.jsonl` (gitignored) and, on start, replays them into a fresh
+node (genesis time via `JB_GENESIS_TIMESTAMP` → `networks.hardhat.initialDate`) — tx hashes, contract
+address, block numbers/timestamps/hashes come back identical, so the DB's stored `tx_hash`es keep
+verifying across reboots. Don't start a second `npx hardhat node` on 8545 while the service is up; use
+`systemctl --user restart jervisbox-chain`. Not journaled: cheat-code state changes (`hardhat_setBalance`,
+`hardhat_setCode`, …) — only real txs survive. To start over on an empty chain, stop the service, move the
+journal away, start it, then `npm run deploy:localhost`.
+
 `hardhat.config.js` defines `localhost` (default, no external network) and `amoy` (real testnet, needs
 your own `AMOY_RPC_URL`/`DEPLOYER_PRIVATE_KEY` in `contracts/.env`) — switching between them is purely
 config, see `contracts/README.md`.

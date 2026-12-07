@@ -43,7 +43,10 @@ const JWT_SECRET = (() => {
 const SESSION_COOKIE = 'jb_session';
 const NONCE_TTL_MS = 5 * 60 * 1000;
 const SESSION_TTL = '7d';
-const DOMAIN = 'jervisbox.local';
+// Shown as the requesting site in the wallet's sign-in prompt. Must match the
+// host users actually browse to, or MetaMask flags the request as a
+// possible phishing domain mismatch.
+const DOMAIN = process.env.PUBLIC_DOMAIN || 'jervisbox.eldi.co.kr';
 
 function issueNonce(walletAddress) {
   const address = walletAddress.toLowerCase();
@@ -117,6 +120,9 @@ function setSessionCookie(res, address) {
   res.cookie(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
+    // HTTPS-only when the request came in over HTTPS (via Caddy — see
+    // `trust proxy` in index.js); plain-http local access keeps working.
+    secure: res.req.secure,
     maxAge: 7 * 24 * 60 * 60 * 1000,
   });
 }

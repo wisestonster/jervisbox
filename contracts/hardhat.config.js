@@ -8,6 +8,12 @@ const DEPLOYER_PRIVATE_KEY = process.env.DEPLOYER_PRIVATE_KEY || '';
 module.exports = {
   solidity: '0.8.20',
   networks: {
+    // scripts/persistent-node.js sets JB_GENESIS_TIMESTAMP when replaying its
+    // on-disk journal, so the restored chain's genesis (and every block after
+    // it) gets the exact same timestamp as the original.
+    ...(process.env.JB_GENESIS_TIMESTAMP && {
+      hardhat: { initialDate: new Date(Number(process.env.JB_GENESIS_TIMESTAMP) * 1000).toISOString() },
+    }),
     localhost: {
       url: 'http://127.0.0.1:8545',
     },

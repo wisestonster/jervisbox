@@ -18,6 +18,11 @@ const adminRoutes = require('./routes/admin');
 const chain = require('./chain');
 
 const app = express();
+// Public traffic arrives through Caddy on the same machine (TLS terminated
+// there). Trusting only loopback proxies makes req.secure/req.protocol reflect
+// the original HTTPS request without letting outside clients spoof
+// X-Forwarded-* headers.
+app.set('trust proxy', 'loopback');
 app.use(express.json());
 app.use(cookieParser());
 
